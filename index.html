@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JobPulse — Publicly Shareable ToDo & Job Planner</title>
+  <title>CasePulse — Shared Case Planner</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -43,9 +44,22 @@
 <body class="bg-slate-50 text-slate-900 min-h-screen antialiased selection:bg-brand-100 selection:text-brand-700">
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none" aria-live="polite"></div>
+  <div id="authScreen" class="fixed inset-0 z-40 bg-slate-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+      <h2 class="text-xl font-bold">Sign in to CasePulse</h2>
+      <p class="text-sm text-slate-600">Only authorized accounts can access shared cases.</p>
+      <form id="authForm" class="space-y-3">
+        <label class="block text-sm">Email<input id="authEmail" type="email" required autocomplete="email" class="mt-1 w-full rounded-xl border border-slate-300 p-2" /></label>
+        <label class="block text-sm">Password<input id="authPassword" type="password" required autocomplete="current-password" class="mt-1 w-full rounded-xl border border-slate-300 p-2" /></label>
+        <button type="submit" class="w-full rounded-xl bg-brand-600 p-2 font-semibold text-white">Sign in</button>
+      </form>
+      <p id="authMessage" class="text-sm text-slate-600" role="status">Connecting...</p>
+      <button id="authSignOut" type="button" class="hidden text-sm font-semibold text-brand-700">Sign out</button>
+    </div>
+  </div>
 
   <!-- Top Navigation Bar -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+  <header inert class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
@@ -56,17 +70,19 @@
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">JobPulse</h1>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">CasePulse</h1>
             <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
               GitHub Ready
             </span>
           </div>
-          <p class="text-xs text-slate-500 truncate hidden md:block">Publicly shareable ToDo &amp; Job List with CSV/Sheets &amp; URL State</p>
+          <p class="text-xs text-slate-500 truncate hidden md:block">Shared cases for authorized users</p>
         </div>
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button id="shareUrlBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer" title="Copy shareable URL with encoded jobs">
+        <button id="manageUsersBtn" type="button" class="hidden px-3 py-2 rounded-xl text-sm font-medium bg-slate-100">Users</button>
+        <button id="signOutBtn" type="button" class="px-3 py-2 rounded-xl text-sm font-medium bg-slate-100">Sign out</button>
+        <button id="shareUrlBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer" title="Copy app link">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
           </svg>
@@ -80,7 +96,7 @@
           <span class="hidden md:inline">CSV / JSON</span>
         </button>
 
-        <button id="openGuideBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition cursor-pointer" title="GitHub Pages & Sheets Setup Guide">
+        <button id="openGuideBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition cursor-pointer" title="Sharing guide">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
@@ -91,35 +107,17 @@
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
           </svg>
-          <span>New Job</span>
+          <span>New Case</span>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-    <!-- Shared URL Banner (shown if loaded from #state=) -->
-    <div id="sharedBanner" class="hidden rounded-2xl bg-indigo-50 border border-indigo-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5 text-sm text-indigo-900">
-        <svg class="w-5 h-5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-        </svg>
-        <span>You are viewing a <strong>shared link snapshot</strong>. Edits save locally in your browser.</span>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="restoreSampleBtn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer">
-          Load Sample Jobs
-        </button>
-        <button id="dismissBannerBtn" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg text-indigo-700 hover:bg-indigo-100 transition cursor-pointer">
-          Dismiss
-        </button>
-      </div>
-    </div>
-
+  <main inert class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
     <!-- KPI Summary Strip -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" aria-label="Job summary statistics">
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" aria-label="Case summary statistics">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-        <p class="text-xs font-medium text-slate-500">Total Jobs</p>
+        <p class="text-xs font-medium text-slate-500">Total Cases</p>
         <p id="kpiTotal" class="mt-1 text-2xl font-bold text-slate-900">0</p>
         <p class="text-xs text-slate-400 mt-0.5">All scheduled items</p>
       </div>
@@ -141,11 +139,11 @@
     </section>
 
     <!-- Dashboard Section -->
-    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden" aria-label="Job Dashboard">
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden" aria-label="Case Dashboard">
       <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h2 class="text-base sm:text-lg font-bold text-slate-900">Dashboard</h2>
-          <p id="dashboardSubtitle" class="text-xs sm:text-sm text-slate-500">Current job, upcoming next jobs, and schedule overview</p>
+          <p id="dashboardSubtitle" class="text-xs sm:text-sm text-slate-500">Current case, upcoming cases, and schedule overview</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -191,7 +189,7 @@
           <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
           </svg>
-          <input id="searchInput" type="search" placeholder="Search jobs by title, notes, assignee, or status..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+          <input id="searchInput" type="search" placeholder="Search cases by title, description, assignee, or status..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
         </div>
 
         <!-- Filter Mode Tabs -->
@@ -235,19 +233,19 @@
       <!-- Job List Header & View Toggle -->
       <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
-          <h3 class="text-sm font-bold text-slate-800">Jobs Directory</h3>
+          <h3 class="text-sm font-bold text-slate-800">Cases Directory</h3>
           <span id="resultsCount" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">0</span>
         </div>
 
         <div class="flex items-center gap-2">
-          <select id="sortBy" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" aria-label="Sort jobs">
+          <select id="sortBy" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" aria-label="Sort cases">
             <option value="date-asc">Date (Earliest first)</option>
             <option value="date-desc">Date (Latest first)</option>
             <option value="priority">Priority (High to Low)</option>
             <option value="status">Status</option>
           </select>
 
-          <div class="inline-flex rounded-xl bg-slate-100 p-1" role="group" aria-label="Jobs directory layout">
+          <div class="inline-flex rounded-xl bg-slate-100 p-1" role="group" aria-label="Cases directory layout">
             <button data-list-layout="list" class="list-layout-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-xs transition cursor-pointer">List</button>
             <button data-list-layout="grid" class="list-layout-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">Grid</button>
           </div>
@@ -259,11 +257,19 @@
     </section>
   </main>
 
+  <div id="usersModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true" aria-labelledby="usersModalTitle">
+    <div class="w-full max-w-lg rounded-2xl bg-white p-5 space-y-4">
+      <div class="flex justify-between"><h2 id="usersModalTitle" class="font-bold">Manage users</h2><button type="button" data-close-modal="usersModal" aria-label="Close">Close</button></div>
+      <p class="text-sm text-slate-600">The project owner creates accounts in Supabase Authentication. New accounts are viewers. Select a role and save; admin access requires both approvals.</p>
+      <div id="usersList" class="space-y-2 max-h-96 overflow-auto"></div>
+    </div>
+  </div>
+
   <!-- Create / Edit Job Modal -->
   <div id="jobModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="jobModalTitle">
     <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-        <h3 id="jobModalTitle" class="text-base font-bold text-slate-900">New Job</h3>
+        <h3 id="jobModalTitle" class="text-base font-bold text-slate-900">New Case</h3>
         <button type="button" data-close-modal="jobModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer" aria-label="Close modal">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -275,8 +281,8 @@
         <input type="hidden" id="jobId" />
 
         <div>
-          <label for="jobTitle" class="block text-xs font-semibold text-slate-700 mb-1">Job / ToDo Title *</label>
-          <input id="jobTitle" type="text" required placeholder="e.g., Publish Q1 release notes to GitHub" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <label for="jobTitle" class="block text-xs font-semibold text-slate-700 mb-1">Case Title *</label>
+          <input id="jobTitle" type="text" required placeholder="Enter a case title" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -314,8 +320,8 @@
         </div>
 
         <div>
-          <label for="jobNotes" class="block text-xs font-semibold text-slate-700 mb-1">Notes / Deliverables</label>
-          <textarea id="jobNotes" rows="3" placeholder="Add context, links, or checklist notes..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+          <label for="jobNotes" class="block text-xs font-semibold text-slate-700 mb-1">Description</label>
+          <textarea id="jobNotes" rows="3" placeholder="Add a case description..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
         </div>
 
         <div class="pt-2 flex items-center justify-between gap-3">
@@ -327,7 +333,7 @@
               Cancel
             </button>
             <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-xs transition cursor-pointer">
-              Save Job
+              Save Case
             </button>
           </div>
         </div>
@@ -362,19 +368,19 @@
         </div>
 
         <!-- Import from File -->
-        <div class="rounded-xl border border-dashed border-slate-300 p-4 bg-slate-50/70">
+        <div data-editor-only class="rounded-xl border border-dashed border-slate-300 p-4 bg-slate-50/70">
           <label for="importFileInput" class="block text-xs font-semibold text-slate-700 mb-2">Import CSV or JSON File</label>
           <input id="importFileInput" type="file" accept=".csv,.json,text/csv,application/json" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 cursor-pointer" />
         </div>
 
         <!-- Paste CSV / JSON -->
-        <div>
+        <div data-editor-only>
           <label for="pasteDataArea" class="block text-xs font-semibold text-slate-700 mb-1.5">Or Paste CSV / JSON Content</label>
           <textarea id="pasteDataArea" rows="5" placeholder="id,date,time,title,status,priority,assignee,notes" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
           <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
             <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
               <input id="replaceOnImport" type="checkbox" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
-              <span>Replace existing jobs instead of merging</span>
+              <span>Replace existing cases instead of merging</span>
             </label>
             <button id="importPastedBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white transition cursor-pointer">
               Import Data
@@ -383,7 +389,7 @@
         </div>
 
         <!-- Load Public CSV / JSON URL -->
-        <div class="pt-4 border-t border-slate-100">
+        <div data-editor-only class="pt-4 border-t border-slate-100">
           <label for="remoteDataUrl" class="block text-xs font-semibold text-slate-700 mb-1.5">Load Public CSV / JSON URL (e.g., GitHub Raw or Published Google Sheet CSV)</label>
           <div class="flex flex-col sm:flex-row gap-2">
             <input id="remoteDataUrl" type="url" placeholder="https://raw.githubusercontent.com/user/repo/main/jobs.csv" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
@@ -400,7 +406,7 @@
   <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
     <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl overflow-hidden max-h-[90vh] flex flex-col">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-        <h3 id="guideModalTitle" class="text-base font-bold text-slate-900">GitHub Pages &amp; Sheets Sharing Guide</h3>
+        <h3 id="guideModalTitle" class="text-base font-bold text-slate-900">Sharing Guide</h3>
         <button type="button" data-close-modal="guideModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer" aria-label="Close modal">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -409,23 +415,18 @@
       </div>
       <div class="p-5 overflow-y-auto space-y-4 text-sm text-slate-700 leading-relaxed">
         <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2">
-          <h4 class="font-bold text-slate-900">1. Host on GitHub Pages (Free Public Link)</h4>
-          <ol class="list-decimal list-inside space-y-1 text-xs sm:text-sm">
-            <li>Create a new public GitHub repository (e.g., <code class="px-1.5 py-0.5 bg-white rounded border">jobpulse-todo</code>).</li>
-            <li>Upload this single file as <code class="px-1.5 py-0.5 bg-white rounded border">index.html</code>.</li>
-            <li>Go to <strong>Settings &rarr; Pages</strong>, select <strong>Deploy from a branch</strong> (<code class="px-1.5 py-0.5 bg-white rounded border">main</code> / <code class="px-1.5 py-0.5 bg-white rounded border">/ (root)</code>), and save.</li>
-            <li>Share <code class="px-1.5 py-0.5 bg-white rounded border">https://&lt;username&gt;.github.io/jobpulse-todo/</code> with anyone.</li>
-          </ol>
+          <h4 class="font-bold text-slate-900">1. Account access</h4>
+          <p class="text-xs sm:text-sm">The project owner creates accounts in Supabase Authentication. New accounts can view cases; admins can change cases and manage access.</p>
         </div>
 
         <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2">
-          <h4 class="font-bold text-slate-900">2. Share Live Snapshots via URL</h4>
-          <p class="text-xs sm:text-sm">Click <strong>Share Link</strong> in the top bar to copy a URL with your jobs encoded in the <code class="px-1.5 py-0.5 bg-white rounded border">#state=</code> hash. No backend or login is required.</p>
+          <h4 class="font-bold text-slate-900">2. Share the app</h4>
+          <p class="text-xs sm:text-sm">Click <strong>Share Link</strong> to copy the app URL. Only signed-in, authorized users can access shared cases.</p>
         </div>
 
         <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2">
-          <h4 class="font-bold text-slate-900">3. Sync with Google Sheets / GitHub CSV</h4>
-          <p class="text-xs sm:text-sm">Export CSV from <strong>CSV / JSON</strong>, edit columns in Google Sheets or GitHub, publish/raw-host the CSV, and paste the URL into <strong>Load Public CSV / JSON URL</strong>.</p>
+          <h4 class="font-bold text-slate-900">3. Import and export</h4>
+          <p class="text-xs sm:text-sm">Use <strong>CSV / JSON</strong> to export cases. Admins can import cases, changing the shared list for everyone. Other users see changes within approximately 10 seconds.</p>
         </div>
       </div>
     </div>
@@ -435,8 +436,19 @@
     (function () {
       'use strict';
 
-      const STORAGE_KEY = 'jobpulse_jobs_v1';
       const PREFS_KEY = 'jobpulse_prefs_v1';
+      if (!window.supabase) {
+        document.getElementById('authMessage').textContent = 'Could not load the sign-in service. Check your connection and reload.';
+        return;
+      }
+      const client = window.supabase.createClient(
+        'https://ofqxrtqauzpeyvdgdluz.supabase.co',
+        'sb_publishable_wuu2dlnQFT4V_1-9SIi_QA_tIgq-I44'
+      );
+      let activeUserId = null;
+      let currentRole = null;
+      let refreshInProgress = false;
+      let refreshPending = false;
 
       // Helpers for local dates
       function toIsoDate(dateObj) {
@@ -444,12 +456,6 @@
         const m = String(dateObj.getMonth() + 1).padStart(2, '0');
         const d = String(dateObj.getDate()).padStart(2, '0');
         return `${y}-${m}-${d}`;
-      }
-
-      function addDays(isoDate, delta) {
-        const [y, m, d] = isoDate.split('-').map(Number);
-        const dt = new Date(y, m - 1, d + delta);
-        return toIsoDate(dt);
       }
 
       function getIsoWeek(isoDate) {
@@ -476,72 +482,6 @@
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#39;');
-      }
-
-      function createSampleJobs() {
-        const today = toIsoDate(new Date());
-        return [
-          {
-            id: 'job-1',
-            date: today,
-            time: '10:30',
-            title: 'Verify GitHub Pages deployment & public link',
-            status: 'in-progress',
-            priority: 'high',
-            assignee: 'Team Lead',
-            notes: 'Check mobile layout, CSV export, and #state= hash sharing.'
-          },
-          {
-            id: 'job-2',
-            date: today,
-            time: '15:00',
-            title: 'Sync weekly sprint jobs from Google Sheets CSV',
-            status: 'pending',
-            priority: 'medium',
-            assignee: 'Ops',
-            notes: 'Export CSV and merge any newly assigned client tasks.'
-          },
-          {
-            id: 'job-3',
-            date: addDays(today, 1),
-            time: '09:30',
-            title: 'Draft release checklist & changelog',
-            status: 'pending',
-            priority: 'high',
-            assignee: 'Alex',
-            notes: 'Include keyboard shortcuts and troubleshooting notes.'
-          },
-          {
-            id: 'job-4',
-            date: addDays(today, 3),
-            time: '14:00',
-            title: 'Client demo & backlog grooming',
-            status: 'pending',
-            priority: 'medium',
-            assignee: 'Priya',
-            notes: 'Review upcoming week priorities and grid view.'
-          },
-          {
-            id: 'job-5',
-            date: addDays(today, 7),
-            time: '11:00',
-            title: 'Archive completed monthly job sheet',
-            status: 'pending',
-            priority: 'low',
-            assignee: 'Sam',
-            notes: 'Save JSON snapshot to repository backups.'
-          },
-          {
-            id: 'job-6',
-            date: addDays(today, -1),
-            time: '17:00',
-            title: 'Initialize repository README & shareable template',
-            status: 'completed',
-            priority: 'low',
-            assignee: 'Alex',
-            notes: 'Completed ahead of schedule.'
-          }
-        ];
       }
 
       // App State
@@ -578,38 +518,10 @@
         }, 2800);
       }
 
-      function saveJobs() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs));
-        } catch (err) {
-          console.warn('localStorage unavailable:', err);
-        }
-      }
-
       function savePrefs() {
         try {
           localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
         } catch (_) {}
-      }
-
-      function encodeStateToHash(data) {
-        const json = JSON.stringify(data);
-        const bytes = new TextEncoder().encode(json);
-        let binary = '';
-        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-        return 'state=' + encodeURIComponent(btoa(binary));
-      }
-
-      function decodeStateFromHash(hash) {
-        if (!hash || !hash.includes('state=')) return null;
-        const match = hash.match(/state=([^&]+)/);
-        if (!match) return null;
-        const binary = atob(decodeURIComponent(match[1]));
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        const json = new TextDecoder().decode(bytes);
-        const parsed = JSON.parse(json);
-        return Array.isArray(parsed) ? parsed : null;
       }
 
       function loadInitialData() {
@@ -620,24 +532,73 @@
           }
         } catch (_) {}
 
-        const hashJobs = decodeStateFromHash(window.location.hash);
-        if (hashJobs && hashJobs.length) {
-          jobs = hashJobs;
-          saveJobs();
-          document.getElementById('sharedBanner').classList.remove('hidden');
+        if (window.location.hash) history.replaceState(null, '', location.pathname + location.search);
+      }
+
+      function showAuth(message, signedIn) {
+        jobs = [];
+        currentRole = null;
+        document.querySelector('header').inert = true;
+        document.querySelector('main').inert = true;
+        ['jobModal', 'dataModal', 'guideModal', 'usersModal'].forEach(closeModal);
+        renderAll();
+        document.getElementById('authScreen').classList.remove('hidden');
+        document.getElementById('authForm').classList.toggle('hidden', signedIn);
+        document.getElementById('authSignOut').classList.toggle('hidden', !signedIn);
+        document.getElementById('manageUsersBtn').classList.add('hidden');
+        document.getElementById('authMessage').textContent = message;
+      }
+
+      async function refreshJobs() {
+        if (!activeUserId) return;
+        if (refreshInProgress) {
+          refreshPending = true;
           return;
         }
-
+        refreshInProgress = true;
+        const userId = activeUserId;
         try {
-          const savedJobs = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-          if (Array.isArray(savedJobs) && savedJobs.length) {
-            jobs = savedJobs;
+          const roleResult = await client.rpc('jobpulse_my_role');
+          if (roleResult.error) throw roleResult.error;
+          if (userId !== activeUserId) return;
+          if (currentRole && currentRole !== roleResult.data) closeModal('jobModal');
+          currentRole = roleResult.data;
+          if (!['viewer', 'admin', 'super_admin'].includes(currentRole)) {
+            showAuth('Your account does not have access. Contact an administrator.', true);
             return;
           }
-        } catch (_) {}
+          const allJobs = [];
+          for (let offset = 0; ; offset += 1000) {
+            const result = await client.from('jobpulse_jobs').select('*').order('id').range(offset, offset + 999);
+            if (result.error) throw result.error;
+            allJobs.push(...result.data);
+            if (result.data.length < 1000) break;
+          }
+          if (userId !== activeUserId) return;
+          jobs = allJobs;
+          document.getElementById('authScreen').classList.add('hidden');
+          document.querySelector('header').inert = false;
+          document.querySelector('main').inert = false;
+          document.getElementById('manageUsersBtn').classList.toggle('hidden', !['admin', 'super_admin'].includes(currentRole));
+          const canEdit = ['admin', 'super_admin'].includes(currentRole);
+          document.getElementById('newJobBtn').classList.toggle('hidden', !canEdit);
+          document.querySelectorAll('[data-editor-only]').forEach(element => element.classList.toggle('hidden', !canEdit));
+          renderAll();
+        } catch (error) {
+          if (userId === activeUserId) showAuth(`Unable to load shared cases: ${error.message}`, true);
+        } finally {
+          refreshInProgress = false;
+          if (refreshPending) {
+            refreshPending = false;
+            setTimeout(refreshJobs, 0);
+          }
+        }
+      }
 
-        jobs = createSampleJobs();
-        saveJobs();
+      async function saveJob(job) {
+        const result = await client.from('jobpulse_jobs').upsert(job);
+        if (result.error) throw result.error;
+        await refreshJobs();
       }
 
       // Badge styling helpers
@@ -655,18 +616,22 @@
 
       function renderJobCard(job, compact = false) {
         const isDone = job.status === 'completed';
+        const canEdit = ['admin', 'super_admin'].includes(currentRole);
         return `
           <article class="group rounded-2xl border ${isDone ? 'border-slate-200/80 bg-slate-50/70' : 'border-slate-200 bg-white'} p-4 hover:border-brand-300 hover:shadow-xs transition flex flex-col justify-between gap-3">
             <div class="space-y-2">
               <div class="flex items-start justify-between gap-2">
                 <label class="flex items-start gap-2.5 cursor-pointer min-w-0">
-                  <input type="checkbox" data-toggle-id="${escapeHtml(job.id)}" ${isDone ? 'checked' : ''} class="mt-1 w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer shrink-0" />
+                  <input type="checkbox" data-toggle-id="${escapeHtml(job.id)}" ${isDone ? 'checked' : ''} ${canEdit ? '' : 'disabled'} class="mt-1 w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer shrink-0" />
                   <span class="text-sm font-semibold ${isDone ? 'line-through text-slate-400' : 'text-slate-900'} break-words">${escapeHtml(job.title)}</span>
                 </label>
-                <button type="button" data-edit-id="${escapeHtml(job.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition cursor-pointer shrink-0" title="Edit job" aria-label="Edit job">
+                <button type="button" data-edit-id="${escapeHtml(job.id)}" class="inline-flex items-center gap-1 p-1.5 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition cursor-pointer shrink-0" title="${canEdit ? 'Edit' : 'View'} case" aria-label="${canEdit ? 'Edit' : 'View'} case">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    ${canEdit
+                      ? '<path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />'
+                      : '<path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="3" />'}
                   </svg>
+                  ${canEdit ? '' : '<span class="text-xs font-medium">View Case</span>'}
                 </button>
               </div>
               ${job.notes && !compact ? `<p class="text-xs text-slate-600 line-clamp-2 pl-6">${escapeHtml(job.notes)}</p>` : ''}
@@ -730,7 +695,7 @@
           : 'space-y-2.5';
 
         if (prefs.dashScope === 'current') {
-          subtitle.textContent = `Today (${formatDisplayDate(today)}) & upcoming next jobs`;
+          subtitle.textContent = `Today (${formatDisplayDate(today)}) & upcoming cases`;
           const todayJobs = jobs.filter(j => j.date === today && j.status !== 'completed');
           const upcomingJobs = jobs
             .filter(j => j.date > today && j.status !== 'completed')
@@ -744,30 +709,30 @@
               <div class="lg:col-span-5 rounded-2xl bg-gradient-to-br from-brand-600 to-indigo-700 text-white p-5 flex flex-col justify-between shadow-sm">
                 <div>
                   <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-indigo-100">Current / Next Priority Job</span>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-indigo-100">Current / Next Priority Case</span>
                     ${currentJob ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/15">${escapeHtml(currentJob.priority)}</span>` : ''}
                   </div>
                   ${currentJob ? `
                     <h3 class="mt-3 text-lg sm:text-xl font-bold leading-snug">${escapeHtml(currentJob.title)}</h3>
-                    <p class="mt-2 text-xs sm:text-sm text-indigo-100 line-clamp-3">${escapeHtml(currentJob.notes || 'No extra notes provided.')}</p>
+                    <p class="mt-2 text-xs sm:text-sm text-indigo-100 line-clamp-3">${escapeHtml(currentJob.notes || 'No description provided.')}</p>
                   ` : `
                     <h3 class="mt-3 text-lg font-bold">All caught up!</h3>
-                    <p class="mt-1 text-sm text-indigo-100">No pending jobs scheduled. Click New Job to add one.</p>
+                    <p class="mt-1 text-sm text-indigo-100">No pending cases scheduled.</p>
                   `}
                 </div>
                 <div class="mt-5 pt-3 border-t border-white/15 flex items-center justify-between text-xs text-indigo-100">
                   <span>${currentJob ? `${formatDisplayDate(currentJob.date)}${currentJob.time ? ` · ${escapeHtml(currentJob.time)}` : ''}` : 'Ready'}</span>
-                  ${currentJob ? `<button type="button" data-edit-id="${escapeHtml(currentJob.id)}" class="px-3 py-1.5 rounded-lg bg-white text-brand-700 font-semibold hover:bg-indigo-50 transition cursor-pointer">Open Job</button>` : ''}
+                  ${currentJob ? `<button type="button" data-edit-id="${escapeHtml(currentJob.id)}" class="px-3 py-1.5 rounded-lg bg-white text-brand-700 font-semibold hover:bg-indigo-50 transition cursor-pointer">Open Case</button>` : ''}
                 </div>
               </div>
 
               <div class="lg:col-span-7 space-y-2.5">
                 <div class="flex items-center justify-between">
-                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Upcoming Next Jobs</h3>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Upcoming Cases</h3>
                   <span class="text-xs text-slate-400">${nextJobs.length} shown</span>
                 </div>
                 ${nextJobs.length ? `<div class="${layoutClass}">${nextJobs.map(j => renderJobCard(j, true)).join('')}</div>` : `
-                  <div class="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">No additional upcoming jobs.</div>
+                  <div class="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">No additional upcoming cases.</div>
                 `}
               </div>
             </div>
@@ -776,23 +741,23 @@
         }
 
         if (prefs.dashScope === 'week') {
-          subtitle.textContent = `Jobs scheduled in week ${currentWeek}`;
+          subtitle.textContent = `Cases scheduled in week ${currentWeek}`;
           const weekJobs = jobs
             .filter(j => j.date && getIsoWeek(j.date) === currentWeek)
             .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
           container.innerHTML = weekJobs.length
             ? `<div class="${layoutClass}">${weekJobs.map(j => renderJobCard(j, false)).join('')}</div>`
-            : `<div class="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">No jobs scheduled for ${currentWeek}.</div>`;
+            : `<div class="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">No cases scheduled for ${currentWeek}.</div>`;
           return;
         }
 
-        subtitle.textContent = `Jobs scheduled in ${currentMonth}`;
+        subtitle.textContent = `Cases scheduled in ${currentMonth}`;
         const monthJobs = jobs
           .filter(j => j.date && j.date.startsWith(currentMonth))
           .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
         container.innerHTML = monthJobs.length
           ? `<div class="${layoutClass}">${monthJobs.map(j => renderJobCard(j, false)).join('')}</div>`
-          : `<div class="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">No jobs scheduled for ${currentMonth}.</div>`;
+          : `<div class="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">No cases scheduled for ${currentMonth}.</div>`;
       }
 
       function getFilteredJobs() {
@@ -858,8 +823,8 @@
           container.className = '';
           container.innerHTML = `
             <div class="rounded-2xl border border-dashed border-slate-200 p-10 text-center space-y-2">
-              <p class="text-sm font-semibold text-slate-700">No matching jobs found</p>
-              <p class="text-xs text-slate-500">Try clearing your search or creating a new job.</p>
+              <p class="text-sm font-semibold text-slate-700">No matching cases found</p>
+              <p class="text-xs text-slate-500">Try clearing your search.</p>
             </div>
           `;
           return;
@@ -891,15 +856,19 @@
       }
 
       function openJobModal(jobId = null) {
+        const canEdit = ['admin', 'super_admin'].includes(currentRole);
+        if (!canEdit && !jobId) return;
         const form = document.getElementById('jobForm');
         form.reset();
+        form.querySelectorAll('input:not([type="hidden"]), select, textarea').forEach(field => { field.disabled = !canEdit; });
+        form.querySelector('button[type="submit"]').classList.toggle('hidden', !canEdit);
         document.getElementById('jobId').value = '';
         document.getElementById('deleteJobBtn').classList.add('hidden');
 
         if (jobId) {
           const job = jobs.find(j => j.id === jobId);
           if (!job) return;
-          document.getElementById('jobModalTitle').textContent = 'Edit Job';
+          document.getElementById('jobModalTitle').textContent = canEdit ? 'Edit Case' : 'View Case';
           document.getElementById('jobId').value = job.id;
           document.getElementById('jobTitle').value = job.title;
           document.getElementById('jobDate').value = job.date;
@@ -908,9 +877,9 @@
           document.getElementById('jobPriority').value = job.priority;
           document.getElementById('jobAssignee').value = job.assignee || '';
           document.getElementById('jobNotes').value = job.notes || '';
-          document.getElementById('deleteJobBtn').classList.remove('hidden');
+          document.getElementById('deleteJobBtn').classList.toggle('hidden', !canEdit);
         } else {
-          document.getElementById('jobModalTitle').textContent = 'New Job';
+          document.getElementById('jobModalTitle').textContent = 'New Case';
           document.getElementById('jobDate').value = prefs.filterMode === 'date' && prefs.filterDate ? prefs.filterDate : toIsoDate(new Date());
         }
         openModal('jobModal');
@@ -995,21 +964,14 @@
         return result;
       }
 
-      function applyImportedJobs(incoming, replace = false) {
+      async function applyImportedJobs(incoming, replace = false) {
         if (!incoming.length) {
-          showToast('No valid jobs found to import.', 'error');
-          return;
+          throw new Error('No valid cases found to import.');
         }
-        if (replace) {
-          jobs = incoming;
-        } else {
-          const map = new Map(jobs.map(j => [j.id, j]));
-          incoming.forEach(j => map.set(j.id, j));
-          jobs = Array.from(map.values());
-        }
-        saveJobs();
-        renderAll();
-        showToast(`Imported ${incoming.length} job(s).`, 'success');
+        const result = await client.rpc('jobpulse_import_jobs', { items: incoming, replace_existing: replace });
+        if (result.error) throw result.error;
+        await refreshJobs();
+        showToast(`Imported ${incoming.length} case(s).`, 'success');
       }
 
       function downloadFile(filename, content, mime) {
@@ -1031,7 +993,7 @@
         btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
       });
 
-      document.querySelectorAll('#jobModal, #dataModal, #guideModal').forEach(modal => {
+      document.querySelectorAll('#jobModal, #dataModal, #guideModal, #usersModal').forEach(modal => {
         modal.addEventListener('click', e => {
           if (e.target === modal) closeModal(modal.id);
         });
@@ -1039,15 +1001,15 @@
 
       document.addEventListener('keydown', e => {
         if (e.key === 'Escape') {
-          ['jobModal', 'dataModal', 'guideModal'].forEach(closeModal);
+          ['jobModal', 'dataModal', 'guideModal', 'usersModal'].forEach(closeModal);
         }
       });
 
-      document.getElementById('jobForm').addEventListener('submit', e => {
+      document.getElementById('jobForm').addEventListener('submit', async e => {
         e.preventDefault();
         const id = document.getElementById('jobId').value;
         const payload = {
-          id: id || `job-${Date.now()}`,
+          id: id || crypto.randomUUID(),
           title: document.getElementById('jobTitle').value.trim(),
           date: document.getElementById('jobDate').value,
           time: document.getElementById('jobTime').value,
@@ -1058,36 +1020,44 @@
         };
         if (!payload.title || !payload.date) return;
 
-        if (id) {
-          jobs = jobs.map(j => (j.id === id ? payload : j));
-          showToast('Job updated.', 'success');
-        } else {
-          jobs.push(payload);
-          showToast('Job created.', 'success');
+        try {
+          await saveJob(payload);
+          closeModal('jobModal');
+          showToast(id ? 'Case updated.' : 'Case created.', 'success');
+        } catch (error) {
+          showToast(`Could not save case: ${error.message}`, 'error');
         }
-        saveJobs();
-        renderAll();
-        closeModal('jobModal');
       });
 
-      document.getElementById('deleteJobBtn').addEventListener('click', () => {
+      document.getElementById('deleteJobBtn').addEventListener('click', async () => {
         const id = document.getElementById('jobId').value;
         if (!id) return;
-        jobs = jobs.filter(j => j.id !== id);
-        saveJobs();
-        renderAll();
-        closeModal('jobModal');
-        showToast('Job deleted.', 'info');
+        try {
+          const result = await client.from('jobpulse_jobs').delete().eq('id', id).select();
+          if (result.error) throw result.error;
+          if (!result.data.length) throw new Error('Case not found or access denied.');
+          await refreshJobs();
+          closeModal('jobModal');
+          showToast('Case deleted.', 'info');
+        } catch (error) {
+          showToast(`Could not delete case: ${error.message}`, 'error');
+        }
       });
 
       // Delegated toggle & edit actions
-      document.addEventListener('change', e => {
+      document.addEventListener('change', async e => {
         const toggleId = e.target.dataset?.toggleId;
         if (!toggleId) return;
         const checked = e.target.checked;
-        jobs = jobs.map(j => j.id === toggleId ? { ...j, status: checked ? 'completed' : 'pending' } : j);
-        saveJobs();
-        renderAll();
+        try {
+          const result = await client.from('jobpulse_jobs').update({ status: checked ? 'completed' : 'pending' }).eq('id', toggleId).select();
+          if (result.error) throw result.error;
+          if (!result.data.length) throw new Error('Case not found or access denied.');
+          await refreshJobs();
+        } catch (error) {
+          e.target.checked = !checked;
+          showToast(`Could not update case: ${error.message}`, 'error');
+        }
       });
 
       document.addEventListener('click', e => {
@@ -1178,39 +1148,25 @@
 
       // Shareable URL State
       document.getElementById('shareUrlBtn').addEventListener('click', () => {
-        const hash = encodeStateToHash(jobs);
-        const shareUrl = `${window.location.origin}${window.location.pathname}#${hash}`;
-        window.history.replaceState(null, '', `#${hash}`);
+        const shareUrl = `${window.location.origin}${window.location.pathname}`;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(shareUrl).then(
-            () => showToast('Shareable link copied to clipboard!', 'success'),
-            () => showToast('URL hash updated. Copy from address bar.', 'info')
+            () => showToast('Link copied. Recipients need an authorized account.', 'success'),
+            () => showToast('Copy the link from the address bar.', 'info')
           );
         } else {
-          showToast('URL hash updated. Copy from address bar.', 'info');
+          showToast('Copy the link from the address bar.', 'info');
         }
-      });
-
-      document.getElementById('restoreSampleBtn').addEventListener('click', () => {
-        jobs = createSampleJobs();
-        saveJobs();
-        renderAll();
-        document.getElementById('sharedBanner').classList.add('hidden');
-        showToast('Loaded sample jobs.', 'info');
-      });
-
-      document.getElementById('dismissBannerBtn').addEventListener('click', () => {
-        document.getElementById('sharedBanner').classList.add('hidden');
       });
 
       // CSV / JSON actions
       document.getElementById('exportCsvBtn').addEventListener('click', () => {
-        downloadFile(`jobpulse-${toIsoDate(new Date())}.csv`, toCsv(jobs), 'text/csv;charset=utf-8;');
+        downloadFile(`casepulse-${toIsoDate(new Date())}.csv`, toCsv(jobs), 'text/csv;charset=utf-8;');
         showToast('CSV downloaded.', 'success');
       });
 
       document.getElementById('exportJsonBtn').addEventListener('click', () => {
-        downloadFile(`jobpulse-${toIsoDate(new Date())}.json`, JSON.stringify(jobs, null, 2), 'application/json');
+        downloadFile(`casepulse-${toIsoDate(new Date())}.json`, JSON.stringify(jobs, null, 2), 'application/json');
         showToast('JSON backup downloaded.', 'success');
       });
 
@@ -1221,7 +1177,7 @@
           const text = await file.text();
           const parsed = parseImportedData(text);
           const replace = document.getElementById('replaceOnImport').checked;
-          applyImportedJobs(parsed, replace);
+          await applyImportedJobs(parsed, replace);
           closeModal('dataModal');
         } catch (err) {
           showToast(`Import failed: ${err.message}`, 'error');
@@ -1229,12 +1185,12 @@
         e.target.value = '';
       });
 
-      document.getElementById('importPastedBtn').addEventListener('click', () => {
+      document.getElementById('importPastedBtn').addEventListener('click', async () => {
         try {
           const text = document.getElementById('pasteDataArea').value;
           const parsed = parseImportedData(text);
           const replace = document.getElementById('replaceOnImport').checked;
-          applyImportedJobs(parsed, replace);
+          await applyImportedJobs(parsed, replace);
           closeModal('dataModal');
         } catch (err) {
           showToast(`Import failed: ${err.message}`, 'error');
@@ -1253,16 +1209,109 @@
           const text = await res.text();
           const parsed = parseImportedData(text);
           const replace = document.getElementById('replaceOnImport').checked;
-          applyImportedJobs(parsed, replace);
+          await applyImportedJobs(parsed, replace);
           closeModal('dataModal');
         } catch (err) {
           showToast(`Fetch failed: ${err.message}`, 'error');
         }
       });
 
+      document.getElementById('authForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const result = await client.auth.signInWithPassword({
+          email: document.getElementById('authEmail').value.trim(),
+          password: document.getElementById('authPassword').value
+        });
+        document.getElementById('authPassword').value = '';
+        if (result.error) {
+          document.getElementById('authMessage').textContent = `Sign-in failed: ${result.error.message}`;
+        }
+      });
+
+      async function signOut() {
+        const result = await client.auth.signOut();
+        if (result.error) showToast(`Sign-out failed: ${result.error.message}`, 'error');
+      }
+      document.getElementById('signOutBtn').addEventListener('click', signOut);
+      document.getElementById('authSignOut').addEventListener('click', signOut);
+
+      async function loadUsers() {
+        const result = await client.rpc('jobpulse_list_members');
+        if (result.error) throw result.error;
+        const list = document.getElementById('usersList');
+        list.replaceChildren();
+        result.data.forEach(user => {
+          const row = document.createElement('div');
+          row.className = 'flex flex-wrap items-center justify-between gap-3 text-sm';
+          const label = document.createElement('div');
+          label.textContent = user.email || user.user_id;
+          if (user.super_approved || user.admin_approved) {
+            const status = document.createElement('p');
+            status.className = 'text-xs text-slate-500';
+            status.textContent = `Admin approval: super admin ${user.super_approved ? 'approved' : 'needed'}, admin ${user.admin_approved ? 'approved' : 'needed'}`;
+            label.appendChild(status);
+          }
+          const select = document.createElement('select');
+          select.className = 'rounded-lg border border-slate-300 p-2';
+          const roles = user.role === 'super_admin'
+            ? ['super_admin']
+            : currentRole === 'admin' && user.role === 'admin'
+              ? ['admin']
+              : ['pending', 'viewer', 'admin'];
+          roles.forEach(role => {
+            const option = document.createElement('option');
+            option.value = role;
+            option.textContent = role === 'pending' ? 'No access' : role.replace('_', ' ');
+            select.appendChild(option);
+          });
+          select.value = user.role;
+          select.disabled = user.user_id === activeUserId || user.role === 'super_admin' || (currentRole === 'admin' && user.role === 'admin');
+          select.setAttribute('aria-label', `Role for ${user.email || user.user_id}`);
+          const save = document.createElement('button');
+          save.type = 'button';
+          save.textContent = 'Save';
+          save.className = 'rounded-lg bg-brand-600 px-3 py-2 text-white';
+          save.disabled = select.disabled;
+          save.addEventListener('click', async () => {
+            select.disabled = true;
+            save.disabled = true;
+            const update = await client.rpc('jobpulse_set_role', { target_user: user.user_id, new_role: select.value });
+            if (update.error) {
+              showToast(`Could not update user: ${update.error.message}`, 'error');
+            } else {
+              showToast('Access saved or admin approval recorded.', 'success');
+            }
+            try {
+              await loadUsers();
+            } catch (error) {
+              showToast(`Could not load users: ${error.message}`, 'error');
+            }
+          });
+          row.append(label, select, save);
+          list.appendChild(row);
+        });
+      }
+      document.getElementById('manageUsersBtn').addEventListener('click', async () => {
+        try {
+          await loadUsers();
+          openModal('usersModal');
+        } catch (error) {
+          showToast(`Could not load users: ${error.message}`, 'error');
+        }
+      });
+
       // Boot
       loadInitialData();
       renderAll();
+      client.auth.onAuthStateChange((_event, session) => {
+        activeUserId = session?.user?.id || null;
+        if (!activeUserId) {
+          showAuth('Sign in with an authorized account.', false);
+        } else {
+          setTimeout(refreshJobs, 0);
+        }
+      });
+      setInterval(refreshJobs, 10000);
     })();
   </script>
 </body>
